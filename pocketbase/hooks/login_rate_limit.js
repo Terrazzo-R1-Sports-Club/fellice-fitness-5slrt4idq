@@ -91,20 +91,25 @@ onRecordAuthWithPasswordRequest(function (e) {
       params,
     )
     if (registros.length === 0) return null
-    // espera = até a falha mais antiga da janela sair dela
+    // espera = até a falha mais antiga da janela sair dela.
+    // JSVM: DateTime tem .unix() (segundos) — .time().getTime() não existe.
     var maisAntiga = registros[registros.length - 1]
     var esperaMs = 0
     try {
-      var quando = maisAntiga.getDateTime('attempted_at').time().getTime()
-      esperaMs = quando + JANELA_SEGUNDOS * 1000 - Date.now()
+      var segundos = maisAntiga.getDateTime('attempted_at').unix()
+      esperaMs = segundos * 1000 + JANELA_SEGUNDOS * 1000 - Date.now()
     } catch (_) {
-      esperaMs = 0
+      esperaMs = JANELA_SEGUNDOS * 1000
     }
     var minutos = Math.ceil(esperaMs / 60000)
     if (minutos < 1) minutos = 1
+    if (minutos > JANELA_MINUTOS) minutos = JANELA_MINUTOS
     return { total: registros.length, minutos: minutos }
   }
 
+  // Bloqueio preventivo por CONTA. Só vale enquanto houver falha recente na
+  // janela: passada a espera, o contador deixa de contar e o login volta
+  // sozinho — não existe bloqueio permanente nem liberação manual.
   if (email) {
     var conta = avaliar('attempted_at >= {:janela} && email_norm = {:email} && failed = true', {
       janela: janela,
@@ -118,7 +123,6 @@ onRecordAuthWithPasswordRequest(function (e) {
       )
     }
   }
-
   if (origem) {
     var porOrigem = avaliar('attempted_at >= {:janela} && ip = {:ip} && failed = true', {
       janela: janela,
