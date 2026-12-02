@@ -14,7 +14,10 @@ import Saude from './pages/Saude'
 import RecuperarSenha from './pages/RecuperarSenha'
 import ResetarSenha from './pages/ResetarSenha'
 import NotFound from './pages/NotFound'
+import EquipeLogin from './pages/EquipeLogin'
+import EquipePainel from './pages/EquipePainel'
 import Layout from './components/Layout'
+import ProtegerArea from './components/ProtegerArea'
 
 // ONLY IMPORT AND RENDER WORKING PAGES, NEVER ADD PLACEHOLDER COMPONENTS OR PAGES IN THIS FILE
 // AVOID REMOVING ANY CONTEXT PROVIDERS FROM THIS FILE (e.g. TooltipProvider, Toaster, Sonner)
@@ -29,11 +32,50 @@ const App = () => (
           <Route element={<Layout />}>
             <Route path="/" element={<Index />} />
             <Route path="/agendar" element={<Agendar />} />
-            <Route path="/fila" element={<Queue />} />
-            <Route path="/visao" element={<Visao />} />
-            <Route path="/funil" element={<Funil />} />
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/saude" element={<Saude />} />
+            {/* Área da equipe: login único e painel de menus por perfil */}
+            <Route path="/equipe" element={<EquipeLogin />} />
+            <Route path="/equipe/painel" element={<EquipePainel />} />
+            {/* Áreas internas — guarda de navegação; o servidor confere de novo */}
+            <Route
+              path="/fila"
+              element={
+                <ProtegerArea>
+                  <Queue />
+                </ProtegerArea>
+              }
+            />
+            <Route
+              path="/visao"
+              element={
+                <ProtegerArea>
+                  <Visao />
+                </ProtegerArea>
+              }
+            />
+            <Route
+              path="/funil"
+              element={
+                <ProtegerArea>
+                  <Funil />
+                </ProtegerArea>
+              }
+            />
+            <Route
+              path="/dashboard"
+              element={
+                <ProtegerArea>
+                  <Dashboard />
+                </ProtegerArea>
+              }
+            />
+            <Route
+              path="/saude"
+              element={
+                <ProtegerArea>
+                  <Saude />
+                </ProtegerArea>
+              }
+            />
             <Route path="/recuperar-senha" element={<RecuperarSenha />} />
             <Route path="/resetar-senha" element={<ResetarSenha />} />
             {/* ADD ALL CUSTOM ROUTES MUST BE ADDED HERE */}
