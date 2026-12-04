@@ -71,6 +71,19 @@ routerAdd(
     const toIso = toExclusive.toISOString()
     const periodFrom = fromIso.slice(0, 10)
     const periodTo = new Date(toExclusive.getTime() - 1).toISOString().slice(0, 10)
+
+    // Paginação (correção de performance): nenhuma consulta carrega todos os registros.
+    const pageParam = Number.parseInt(String(query.page || ''), 10)
+    const perPageParam = Number.parseInt(String(query.per_page || ''), 10)
+    const page = Number.isFinite(pageParam) && pageParam > 0 ? pageParam : 1
+    const perPage =
+      Number.isFinite(perPageParam) && perPageParam > 0 ? Math.min(perPageParam, 1000) : 500
+    const offset = (page - 1) * perPage
+    // Filtro de período aplicado no banco (o filtro de período continua sendo
+    // revalidado em memória por registro, pois cada fonte usa um campo de data próprio).
+    const filterFor = (field) => `${field} >= {:from} && ${field} < {:to}`
+
+    const bindParams = { from: fromIso, to: toIso }
     const isWithinPeriod = (value) => {
       const raw = String(value || '').replace(' ', 'T')
       const time = Date.parse(raw)
@@ -91,7 +104,14 @@ routerAdd(
     let appointmentEventRows = null
 
     try {
-      submissionRows = $app.findRecordsByFilter('lead_submissions', '', 'started_at', 0, 0)
+      submissionRows = $app.findRecordsByFilter(
+        'lead_submissions',
+        filterFor('started_at'),
+        'started_at',
+        perPage,
+        offset,
+        bindParams,
+      )
     } catch (err) {
       sourceState.lead_submissions = 'error'
       readErrors.push('lead_submissions')
@@ -102,10 +122,11 @@ routerAdd(
     try {
       submissionEventRows = $app.findRecordsByFilter(
         'lead_submission_events',
-        '',
+        filterFor('occurred_at'),
         'occurred_at',
-        0,
-        0,
+        perPage,
+        offset,
+        bindParams,
       )
     } catch (err) {
       sourceState.lead_submission_events = 'error'
@@ -121,7 +142,14 @@ routerAdd(
         )
     }
     try {
-      handoffRows = $app.findRecordsByFilter('lead_handoffs', '', 'created_at', 0, 0)
+      handoffRows = $app.findRecordsByFilter(
+        'lead_handoffs',
+        filterFor('created_at'),
+        'created_at',
+        perPage,
+        offset,
+        bindParams,
+      )
     } catch (err) {
       sourceState.lead_handoffs = 'error'
       readErrors.push('lead_handoffs')
@@ -130,7 +158,14 @@ routerAdd(
         .error('funnel source read failed', 'source', 'lead_handoffs', 'error', String(err))
     }
     try {
-      appointmentRows = $app.findRecordsByFilter('lead_appointments', '', 'created_at', 0, 0)
+      appointmentRows = $app.findRecordsByFilter(
+        'lead_appointments',
+        filterFor('created_at'),
+        'created_at',
+        perPage,
+        offset,
+        bindParams,
+      )
     } catch (err) {
       sourceState.lead_appointments = 'error'
       readErrors.push('lead_appointments')
@@ -141,10 +176,11 @@ routerAdd(
     try {
       appointmentEventRows = $app.findRecordsByFilter(
         'lead_appointment_events',
-        '',
+        filterFor('occurred_at'),
         'occurred_at',
-        0,
-        0,
+        perPage,
+        offset,
+        bindParams,
       )
     } catch (err) {
       sourceState.lead_appointment_events = 'error'

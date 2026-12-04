@@ -105,9 +105,38 @@ routerAdd(
     const readErrors = []
     const sourcesStatus = Object.create(null)
 
-    const readSource = (name, sort, limit) => {
+    // Paginação (correção de performance): nenhuma consulta carrega todos os registros.
+    // Página, itens por página e o intervalo de datas já validado acima.
+    const bodyPage = Number.parseInt(String(body.page || ''), 10)
+    const bodyPerPage = Number.parseInt(String(body.per_page || ''), 10)
+    const pageNum = Number.isFinite(bodyPage) && bodyPage > 0 ? bodyPage : 1
+    const perPage =
+      Number.isFinite(bodyPerPage) && bodyPerPage > 0 ? Math.min(bodyPerPage, 1000) : 500
+    const pageOffset = (pageNum - 1) * perPage
+    const filterFor = (field) => `${field} >= {:from} && ${field} < {:to}`
+    const bindParams = {
+      from: fromDate.toISOString(),
+      to: toExclusive.toISOString(),
+    }
+
+    const readSource = (name, dateField, limit) => {
       try {
-        const rows = $app.findRecordsByFilter(name, '', sort || '', limit || 0, 0)
+        const rows = dateField
+          ? $app.findRecordsByFilter(
+              name,
+              filterFor(dateField),
+              `-${dateField}`,
+              limit && limit > 0 ? Math.min(limit, perPage) : perPage,
+              pageOffset,
+              bindParams,
+            )
+          : $app.findRecordsByFilter(
+              name,
+              '',
+              '-created',
+              limit && limit > 0 ? Math.min(limit, perPage) : perPage,
+              pageOffset,
+            )
         sourcesStatus[name] = 'ok'
         return rows
       } catch (err) {
@@ -145,22 +174,25 @@ routerAdd(
       : []
 
     // 4. Leitura dos dados operacionais da fila e conversão
-    const formRows = readSource('lead_forms', 'form_id')
-    const versionRows = readSource('lead_form_versions', 'form_id,published_at')
+    const formRows = readSource('lead_forms', '')
+    const versionRows = readSource('lead_form_versions', '')
     const submissionRows = readSource('lead_submissions', 'started_at')
-    const handoffRows = readSource('lead_handoffs', '-created_at')
-    const handoffEventRows = readSource('lead_handoff_events', '-occurred_at', 200)
-    const appointmentRows = readSource('lead_appointments', '-created_at')
-    const appointmentEventRows = readSource('lead_appointment_events', '-occurred_at', 200)
+    const handoffRows = readSource('lead_handoffs', 'created_at')
+    const handoffEventRows = readSource('lead_handoff_events', 'occurred_at', 200)
+    const appointmentRows = readSource('lead_appointments', 'created_at')
+    const appointmentEventRows = readSource('lead_appointment_events', 'occurred_at', 200)
 
     // Usuários para mapear nomes de atores/responsáveis sem expor e-mails ou contatos
     let userRows = null
     try {
-      userRows = $app.findRecordsByFilter('users', '', '', 0, 0)
+      userRows = $app.findRecordsByFilter('users', '', '', perPage, pageOffset)
       sourcesStatus['users'] = 'ok'
     } catch (err) {
       readErrors.push('users')
       sourcesStatus['users'] = 'source_unavailable'
+      $app
+        .logger()
+        .error('integration health source read failed', 'source', 'users', 'error', String(err))
     }
 
     const userNameMap = Object.create(null)
