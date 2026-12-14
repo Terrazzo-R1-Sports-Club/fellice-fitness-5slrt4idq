@@ -254,7 +254,7 @@ export interface LeadFormData {
   nome: string
   telefone: string
   email: string
-  objetivo: string
+  objetivos: string[]
   proximidade: string
   ocupacao: string
   profissao: string
@@ -268,7 +268,7 @@ const initialFormData: LeadFormData = {
   nome: '',
   telefone: '',
   email: '',
-  objetivo: '',
+  objetivos: [],
   proximidade: '',
   ocupacao: '',
   profissao: '',
@@ -276,6 +276,20 @@ const initialFormData: LeadFormData = {
   interesse_em_visita: '',
   precisa_de_ajuda_humana: false,
   consentimento: false,
+}
+
+// Etapa 4 — multi-seleção: o lead pode marcar mais de um objetivo (toggle).
+// lead_submissions.objetivo é um select de valor único, então a gravação junta
+// os valores selecionados em uma string legível, preservando todos eles.
+const toggleObjetivo = (objetivos: string[], id: string): string[] =>
+  objetivos.includes(id) ? objetivos.filter((o) => o !== id) : [...objetivos, id]
+const formatarObjetivos = (objetivos: string[]): string =>
+  objetivos.length === 1 ? objetivos[0] : objetivos.join(' | ')
+const objetivoTemVideo = (objetivos: string[]): string | null => {
+  for (const objetivo of objetivos) {
+    if (VIDEO_POR_OBJETIVO[objetivo]) return objetivo
+  }
+  return null
 }
 
 // REF-03 — a profissão só é perguntada para CLT e Autônomo (obrigatória).
@@ -390,8 +404,8 @@ export function Index() {
         break
       }
       case 4: {
-        if (!formData.objetivo) {
-          novosErros.objetivo = 'Selecione uma opção de objetivo para continuar.'
+        if (formData.objetivos.length === 0) {
+          novosErros.objetivo = 'Selecione pelo menos um objetivo para continuar.'
         }
         break
       }
@@ -482,6 +496,10 @@ export function Index() {
         ? `Outros: ${formData.profissao_outros.trim()}`
         : formData.profissao
 
+    // Etapa 4 em multi-seleção: todos os objetivos escolhidos seguem no lead
+    // (campo texto legível, já que o select do banco guarda um valor único).
+    const objetivoFinal = formatarObjetivos(formData.objetivos)
+
     // REF-05 — pontuação determinística (matriz v1) calculada na conclusão da
     // triagem e gravada junto da submissão; valor e motivo rastreáveis.
     const prioridade = calcularPrioridade(formData.ocupacao, profissaoFinal)
@@ -495,7 +513,7 @@ export function Index() {
         submitted_at: now,
         nome: formData.nome.trim(),
         canal_de_retorno: canalDeRetorno,
-        objetivo: formData.objetivo,
+        objetivo: objetivoFinal,
         proximidade: formData.proximidade,
         ocupacao: formData.ocupacao,
         profissao: profissaoFinal,
@@ -543,7 +561,7 @@ export function Index() {
           motivo: 'PEDIDO_DE_AJUDA_HUMANA',
           nome: formData.nome.trim(),
           canal_de_retorno: canalDeRetorno,
-          objetivo: formData.objetivo,
+          objetivo: objetivoFinal,
           proximidade: formData.proximidade,
           ocupacao: formData.ocupacao,
           profissao: profissaoFinal,
@@ -588,7 +606,7 @@ export function Index() {
           motivo: elegibilidade.motivo,
           nome: formData.nome.trim(),
           canal_de_retorno: canalDeRetorno,
-          objetivo: formData.objetivo,
+          objetivo: objetivoFinal,
           proximidade: formData.proximidade,
           ocupacao: formData.ocupacao,
           profissao: profissaoFinal,
@@ -627,7 +645,7 @@ export function Index() {
   const porcentagemProgresso = Math.round((etapaAtual / 7) * 100)
 
   const mensagemWhatsApp = encodeURIComponent(
-    `Olá! Meu nome é ${formData.nome.trim() || 'Cliente'} e completei a triagem da Fellice Fitness no Terrazzo R1 Sports Club. Meu objetivo é: ${formData.objetivo || 'Treino'} e gostaria de agendar minha Aula Experimental Gratuita!`,
+    `Olá! Meu nome é ${formData.nome.trim() || 'Cliente'} e completei a triagem da Fellice Fitness no Terrazzo R1 Sports Club. Meu objetivo é: ${formatarObjetivos(formData.objetivos) || 'Treino'} e gostaria de agendar minha Aula Experimental Gratuita!`,
   )
   const linkWhatsApp = `https://wa.me/${WHATSAPP_ATENDIMENTO}?text=${mensagemWhatsApp}`
 
@@ -815,7 +833,9 @@ export function Index() {
                 </div>
                 <div>
                   <span className="text-muted-foreground">Objetivo:</span>{' '}
-                  <strong className="text-foreground">{formData.objetivo}</strong>
+                  <strong className="text-foreground">
+                    {formatarObjetivos(formData.objetivos)}
+                  </strong>
                 </div>
                 <div>
                   <span className="text-muted-foreground">Relação local:</span>{' '}
@@ -1000,18 +1020,26 @@ export function Index() {
                 {etapaAtual === 4 && (
                   <div className="space-y-3">
                     <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      Selecione seu objetivo principal:
+                      Selecione um ou mais objetivos:
                     </p>
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div
+                      className="grid grid-cols-1 gap-2.5 sm:grid-cols-2"
+                      role="group"
+                      aria-label="Objetivos de treino"
+                    >
                       {OBJETIVOS.map((item) => {
                         const Icon = item.icon
-                        const selected = formData.objetivo === item.id
+                        const selected = formData.objetivos.includes(item.id)
                         return (
                           <button
                             key={item.id}
                             type="button"
+                            aria-pressed={selected}
                             onClick={() => {
-                              setFormData({ ...formData, objetivo: item.id })
+                              setFormData({
+                                ...formData,
+                                objetivos: toggleObjetivo(formData.objetivos, item.id),
+                              })
                               if (erros.objetivo) setErros({ ...erros, objetivo: '' })
                             }}
                             className={`flex items-start gap-3.5 rounded-2xl border p-4 text-left transition-all ${
@@ -1035,6 +1063,12 @@ export function Index() {
                                 {item.desc}
                               </p>
                             </div>
+                            {selected && (
+                              <CheckCircle2
+                                className="mt-1 h-5 w-5 shrink-0 text-primary"
+                                aria-hidden="true"
+                              />
+                            )}
                           </button>
                         )
                       })}
@@ -1042,19 +1076,22 @@ export function Index() {
                     {erros.objetivo && (
                       <p className="text-sm font-medium text-destructive">{erros.objetivo}</p>
                     )}
-                    {formData.objetivo && VIDEO_POR_OBJETIVO[formData.objetivo] && (
-                      <div className="mx-auto mt-4 w-full max-w-[320px] overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-                        <div className="aspect-[9/16] w-full">
-                          <iframe
-                            src={`https://drive.google.com/file/d/${VIDEO_POR_OBJETIVO[formData.objetivo]}/preview`}
-                            title={`Vídeo — ${formData.objetivo}`}
-                            allow="autoplay; encrypted-media; fullscreen"
-                            allowFullScreen
-                            className="h-full w-full"
-                          />
+                    {(() => {
+                      const comVideo = objetivoTemVideo(formData.objetivos)
+                      return comVideo ? (
+                        <div className="mx-auto mt-4 w-full max-w-[320px] overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+                          <div className="aspect-[9/16] w-full">
+                            <iframe
+                              src={`https://drive.google.com/file/d/${VIDEO_POR_OBJETIVO[comVideo]}/preview`}
+                              title={`Vídeo — ${comVideo}`}
+                              allow="autoplay; encrypted-media; fullscreen"
+                              allowFullScreen
+                              className="h-full w-full"
+                            />
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      ) : null
+                    })()}
                   </div>
                 )}
 
