@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T12:33:29.073Z",
+  "generatedAt": "2026-12-14T12:52:43.122Z",
   "collections": [
     {
       "name": "users",
@@ -229,21 +229,6 @@
           "system": false
         },
         {
-          "name": "objetivo",
-          "type": "select",
-          "required": true,
-          "system": false,
-          "selectValues": [
-            "Emagrecimento",
-            "Ganho de massa muscular",
-            "Condicionamento físico e resistência",
-            "Saúde, mobilidade e qualidade de vida",
-            "Recuperação de lesões",
-            "Melhorar a performance esportiva",
-            "Ainda não defini meu objetivo"
-          ]
-        },
-        {
           "name": "proximidade",
           "type": "select",
           "required": true,
@@ -376,6 +361,12 @@
           "name": "prioridade_motivo",
           "type": "text",
           "required": false,
+          "system": false
+        },
+        {
+          "name": "objetivo",
+          "type": "text",
+          "required": true,
           "system": false
         }
       ],

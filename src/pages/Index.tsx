@@ -279,7 +279,7 @@ const initialFormData: LeadFormData = {
 }
 
 // Etapa 4 — multi-seleção: o lead pode marcar mais de um objetivo (toggle).
-// lead_submissions.objetivo é um select de valor único, então a gravação junta
+// lead_submissions.objetivo é texto (migração 0082), então a gravação junta
 // os valores selecionados em uma string legível, preservando todos eles.
 const toggleObjetivo = (objetivos: string[], id: string): string[] =>
   objetivos.includes(id) ? objetivos.filter((o) => o !== id) : [...objetivos, id]
@@ -497,7 +497,7 @@ export function Index() {
         : formData.profissao
 
     // Etapa 4 em multi-seleção: todos os objetivos escolhidos seguem no lead
-    // (campo texto legível, já que o select do banco guarda um valor único).
+    // (lead_submissions.objetivo é texto desde a migração 0082).
     const objetivoFinal = formatarObjetivos(formData.objetivos)
 
     // REF-05 — pontuação determinística (matriz v1) calculada na conclusão da
