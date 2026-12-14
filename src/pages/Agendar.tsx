@@ -10,12 +10,19 @@ import { calcularPrioridade } from '@/lib/prioridade'
 // RN-2.06: se o lead volta e escolhe outro slot, a tentativa não confirmada é ATUALIZADA
 // (índice único lead_submission_id+slot_id — contrato F2-IMP-001).
 // F2-IMP-004 debug: capacidade por slot — a página lê a ocupação real (coleção pública
-// agenda_slot_occupancy, migração 0018) e NÃO OFERTA slot cheio (active >= capacity).
+// agenda_slot_occupancy, migração 0018, espelho sincronizado de lead_appointments ativos).
+// Slot cheio (active >= capacidade) permanece na grade como "Lotado", desabilitado.
 // LGPD: campos mínimos sob execução de serviço solicitado; e-mail opcional e voluntário.
 
 const FORM_ID = 'fellice-captura-01'
 const FORM_VERSION = 'v1.0.0'
 const BACKEND_URL = import.meta.env.VITE_POCKETBASE_URL
+
+// Capacidade fixa por horário exibida na grade (teto por slot). Ajuste o valor aqui
+// para mudar o teto; as vagas restantes = min(capacidade do slot, VAGAS_POR_HORARIO) -
+// agendamentos ativos daquele horário. O servidor continua recusando reservas acima da
+// capacidade real do slot (hook enforce_slot_capacity), por isso o min().
+const VAGAS_POR_HORARIO = 4
 
 type Slot = {
   id: string
@@ -142,6 +149,9 @@ const Agendar = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [acessoDireto, step])
   const [occupancy, setOccupancy] = useState<Record<string, number>>({})
+  // Degradação: falha ao ler a ocupação → grade segue disponível, mas sem contagem de
+  // vagas e com aviso de indisponibilidade (nunca um número inventado).
+  const [occupancyError, setOccupancyError] = useState(false)
 
   // REF-02: pré-preencher uma única vez com as respostas da triagem do mesmo atendimento.
   // O lead pode corrigir qualquer campo antes de confirmar.
@@ -186,20 +196,25 @@ const Agendar = () => {
   // (1 registro por slot, campo active = reservas ativas, recalculada pela migração 0018).
   // A página NÃO OFERTA slot cheio (active >= capacity).
   const loadOccupancy = async () => {
-    if (!BACKEND_URL) return
+    if (!BACKEND_URL) {
+      setOccupancyError(true)
+      return
+    }
     try {
       const response = await fetch(
         `${BACKEND_URL}/api/collections/agenda_slot_occupancy/records?perPage=500`,
       )
-      if (!response.ok) return
+      if (!response.ok) throw new Error(`Falha ao carregar ocupação (${response.status})`)
       const data = await response.json()
       const map: Record<string, number> = {}
       for (const row of data.items || []) {
         map[row.slot_id] = row.active || 0
       }
       setOccupancy(map)
+      setOccupancyError(false)
     } catch (err) {
       console.warn('Não foi possível carregar a ocupação da grade.', err)
+      setOccupancyError(true)
     }
   }
 
@@ -214,6 +229,10 @@ const Agendar = () => {
     acc[day].push(slot)
     return acc
   }, {})
+
+  // Capacidade efetiva do slot: teto fixo por horário (VAGAS_POR_HORARIO) limitado pela
+  // capacidade própria do slot na grade — o servidor recusa reservas acima dela.
+  const capacidadeSlot = (slot: Slot) => Math.min(slot.capacity, VAGAS_POR_HORARIO)
 
   const handoffToHuman = async (reason: string) => {
     const now = new Date().toISOString()
@@ -354,6 +373,7 @@ const Agendar = () => {
         setSelected(null)
         setStep('grade')
         await loadSlots()
+        await loadOccupancy()
       } else {
         // RN-2.05: falha de salvamento → encaminhamento humano, sem confirmação falsa
         try {
@@ -371,7 +391,7 @@ const Agendar = () => {
     // RN-2.01/CA-2.02: bloqueia slot cheio no momento do clique (defesa em profundidade —
     // a grade já esconde, mas a ocupação pode ter mudado desde o carregamento)
     const active = occupancy[slot.slot_id] || 0
-    if (active >= slot.capacity) {
+    if (active >= capacidadeSlot(slot)) {
       setError('Este horário acabou de encher. Escolha outro, por favor.')
       return
     }
@@ -432,6 +452,12 @@ const Agendar = () => {
               </p>
             )}
             {loadingSlots && <p className="text-slate-500">Carregando horários...</p>}
+            {!loadingSlots && !loadError && occupancyError && slots.length > 0 && (
+              <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                Não foi possível carregar a quantidade de vagas agora. Os horários seguem
+                disponíveis, mas sem contagem de vagas.
+              </p>
+            )}
             {loadError && (
               <div className="rounded-2xl border border-red-100 bg-red-50 p-5 text-sm text-red-800 dark:border-slate-800 dark:bg-red-950/50 dark:text-red-300">
                 <p>{loadError}</p>
@@ -466,22 +492,40 @@ const Agendar = () => {
                   </h2>
                   <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
                     {daySlots.map((slot) => {
-                      // RN-2.01: slot cheio (ocupação >= capacidade) não é ofertado
+                      // RN-2.01: slot cheio (ocupação >= capacidade) fica visível como
+                      // "Lotado", desabilitado — a defesa no clique permanece em chooseSlot
                       const active = occupancy[slot.slot_id] || 0
-                      const full = active >= slot.capacity
-                      const remaining = Math.max(slot.capacity - active, 0)
-                      if (full) return null
+                      const capacity = capacidadeSlot(slot)
+                      const full = active >= capacity
+                      const remaining = Math.max(capacity - active, 0)
                       return (
                         <button
                           key={slot.slot_id}
+                          type="button"
+                          disabled={full}
                           onClick={() => chooseSlot(slot)}
-                          className="rounded-xl border border-orange-100 bg-white px-3 py-3 text-center font-bold text-slate-800 transition hover:border-orange-400 hover:bg-orange-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-orange-600 dark:hover:bg-slate-800"
+                          aria-label={`${formatTime(slot.slot_datetime)}${
+                            full
+                              ? ' — Lotado'
+                              : ` — ${remaining} ${remaining === 1 ? 'vaga restante' : 'vagas restantes'}`
+                          }`}
+                          className={`rounded-xl border px-3 py-3 text-center font-bold transition ${
+                            full
+                              ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-500'
+                              : 'border-orange-100 bg-white text-slate-800 hover:border-orange-400 hover:bg-orange-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-orange-600 dark:hover:bg-slate-800'
+                          }`}
                         >
                           {formatTime(slot.slot_datetime)}
-                          {slot.capacity > 1 && (
-                            <span className="mt-1 block text-[10px] font-semibold uppercase tracking-wide text-orange-600 dark:text-orange-400">
-                              {remaining} vagas
+                          {full ? (
+                            <span className="mt-1 block text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                              Lotado
                             </span>
+                          ) : (
+                            !occupancyError && (
+                              <span className="mt-1 block text-[10px] font-semibold uppercase tracking-wide text-orange-600 dark:text-orange-400">
+                                {remaining} {remaining === 1 ? 'vaga restante' : 'vagas restantes'}
+                              </span>
+                            )
                           )}
                         </button>
                       )
