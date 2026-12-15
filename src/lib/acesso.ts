@@ -8,12 +8,16 @@
 //
 // Origem de cada linha (checagens já existentes no código publicado):
 //   fila      → Queue.tsx: role === 'champion' || 'consultor'
+//   (12/2026) gestao, champion e subgerente têm acesso TOTAL a todas as áreas
 //   visao     → Visao.tsx: champion, gestao, supervisora
 //   funil     → agregado server-side (hook funnel_aggregate) com papel autorizado
 //   dashboard → Dashboard.tsx: champion, gestao, supervisora, subgerente
 //   saude     → Saude.tsx: champion, gestao, supervisora, subgerente
 
 export type Papel = 'champion' | 'consultor' | 'gestao' | 'supervisora' | 'marketing' | 'subgerente'
+
+/** Papéis com acesso TOTAL a todas as áreas da equipe (decisão do responsável, 12/2026). */
+const PAPEIS_ACESSO_TOTAL: Papel[] = ['gestao', 'champion', 'subgerente']
 
 export type AreaId = 'fila' | 'visao' | 'funil' | 'dashboard' | 'saude'
 
@@ -75,6 +79,7 @@ export const ROTULO_PAPEL: Record<Papel, string> = {
 /** Áreas que o papel pode abrir, na ordem do menu. */
 export const areasDoPapel = (papel?: string | null): Area[] => {
   if (!papel) return []
+  if (PAPEIS_ACESSO_TOTAL.indexOf(papel as Papel) >= 0) return AREAS
   return AREAS.filter((area) => area.papeis.includes(papel as Papel))
 }
 

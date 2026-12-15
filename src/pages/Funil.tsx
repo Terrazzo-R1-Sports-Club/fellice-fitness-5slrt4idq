@@ -48,7 +48,11 @@ type FunnelData = {
   control?: { updated_at: string; reason: string }
 }
 
-const allowedRoles = ['champion', 'gestao', 'supervisora']
+// 12/2026 — gestao, champion e subgerente têm acesso total às áreas da equipe;
+// supervisora e consultor mantêm as permissões originais.
+const allowedRoles = ['champion', 'gestao', 'supervisora', 'subgerente']
+const papeisAcessoTotal = ['gestao', 'champion', 'subgerente']
+const podeControlar = (role: string) => papeisAcessoTotal.includes(role) || role === 'supervisora'
 
 const pad = (value: number) => String(value).padStart(2, '0')
 
@@ -86,7 +90,7 @@ const Funnel = () => {
 
   const authenticated = pb.authStore.isValid
   const role = String(pb.authStore.record?.role || '')
-  const canControl = role === 'champion' || role === 'gestao' || role === 'supervisora'
+  const canControl = podeControlar(role)
 
   const load = async () => {
     if (!pb.authStore.isValid) return

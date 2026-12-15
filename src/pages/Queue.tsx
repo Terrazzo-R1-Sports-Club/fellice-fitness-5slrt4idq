@@ -84,7 +84,13 @@ const Queue = () => {
     try {
       await pb.collection('users').authWithPassword(email, password)
       const role = pb.authStore.record?.role
-      if (role !== 'champion' && role !== 'consultor') {
+      const autorizado =
+        role === 'champion' ||
+        role === 'consultor' ||
+        role === 'gestao' ||
+        role === 'subgerente' ||
+        role === 'supervisora'
+      if (!autorizado) {
         pb.authStore.clear()
         throw new Error('Papel não autorizado')
       }
@@ -100,7 +106,7 @@ const Queue = () => {
           'Muitas tentativas de login. Aguarde alguns minutos antes de tentar novamente.'
         setLoginError(mensagem)
       } else {
-        setLoginError('Login inválido ou usuário sem papel de Champion/Consultor Comercial.')
+        setLoginError('Login inválido ou usuário sem papel autorizado para a Fila.')
       }
     } finally {
       setLoading(false)
@@ -187,7 +193,7 @@ const Queue = () => {
           >
             <h2 className="text-2xl font-bold">Acesso do atendente</h2>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-              Entre com usuário autorizado como Champion ou Consultor Comercial.
+              Entre com usuário autorizado da equipe de atendimento.
             </p>
             <label className="mt-6 block text-sm font-semibold">
               E-mail
