@@ -21,6 +21,9 @@ import { ThemeToggle } from '@/components/ThemeToggle'
 import { avaliarElegibilidade } from '@/lib/elegibilidade'
 import type { ResultadoElegibilidade } from '@/lib/elegibilidade'
 import { calcularPrioridade } from '@/lib/prioridade'
+import type { Prioridade } from '@/lib/prioridade'
+import { criarHandoffTriagem } from '@/lib/handoffTriagem'
+import { pb } from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -550,86 +553,60 @@ export function Index() {
         },
       })
 
-      if (formData.precisa_de_ajuda_humana) {
-        const handoffId = crypto.randomUUID()
-        await createRecord('lead_handoffs', {
-          handoff_id: handoffId,
-          lead_submission_id: leadSubmissionId.current,
-          form_id: FORM_ID,
-          form_version: FORM_VERSION,
-          created_at: now,
-          motivo: 'PEDIDO_DE_AJUDA_HUMANA',
-          nome: formData.nome.trim(),
-          canal_de_retorno: canalDeRetorno,
-          objetivo: objetivoFinal,
-          proximidade: formData.proximidade,
-          ocupacao: formData.ocupacao,
-          profissao: profissaoFinal,
-          prioridade_nota: prioridade.nota,
-          prioridade_faixa: prioridade.faixa,
-          prioridade_matriz: prioridade.matriz,
-          prioridade_motivo: prioridade.motivo,
-          interesse_em_visita: formData.interesse_em_visita,
-          utm_source: utmSource,
-          utm_medium: utmMedium,
-          utm_campaign: utmCampaign,
-          attribution_status: attributionStatus,
-          status: 'PENDENTE',
-        })
-        await createRecord('lead_handoff_events', {
-          event_id: crypto.randomUUID(),
-          handoff_id: handoffId,
-          lead_submission_id: leadSubmissionId.current,
-          event_type: 'HANDOFF_CREATED',
-          occurred_at: now,
-          payload: { status: 'PENDENTE', motivo: 'PEDIDO_DE_AJUDA_HUMANA' },
-        })
+      // Regra nova (12/2026, decisão do gestor): TODO lead com triagem concluída
+      // entra na Fila, classificado pela nota de prioridade — não só quem pediu
+      // ajuda humana. O motivo identifica o que gerou o caso:
+      //   PEDIDO_DE_AJUDA_HUMANA / motivo de elegibilidade / CONCLUSAO_TRIAGEM
+      const ajudaHumana = formData.precisa_de_ajuda_humana === true
+      let motivoHandoff = 'CONCLUSAO_TRIAGEM'
+      if (ajudaHumana) {
+        motivoHandoff = 'PEDIDO_DE_AJUDA_HUMANA'
+      } else {
+        // REF-06 / SPEC-4-004 (CA-4-R06) — elegibilidade por perfil no fim da
+        // triagem. Quem pediu atendimento humano não é bloqueado (insumo 3);
+        // NAO_QUALIFICADO e AUSENTE seguem para a Fila sem grade.
+        const elegibilidade = avaliarElegibilidade(
+          formData.proximidade,
+          formData.ocupacao,
+          profissaoFinal,
+        )
+        if (elegibilidade.veredito !== 'QUALIFICADO') {
+          motivoHandoff = elegibilidade.motivo
+          setElegibilidadeBloqueio(elegibilidade)
+        }
       }
 
-      // REF-06 / SPEC-4-004 (CA-4-R06) — elegibilidade por perfil no fim da triagem.
-      // Ajuda humana é exceção (insumo 3): quem pediu atendimento humano não é bloqueado.
-      // NAO_QUALIFICADO e AUSENTE → handoff na Fila; sem grade e sem oferta de WhatsApp.
-      const elegibilidade = avaliarElegibilidade(
-        formData.proximidade,
-        formData.ocupacao,
-        profissaoFinal,
-      )
-      const ajudaHumana = formData.precisa_de_ajuda_humana === true
-      if (!ajudaHumana && elegibilidade.veredito !== 'QUALIFICADO') {
-        const handoffId = crypto.randomUUID()
-        await createRecord('lead_handoffs', {
-          handoff_id: handoffId,
-          lead_submission_id: leadSubmissionId.current,
-          form_id: FORM_ID,
-          form_version: FORM_VERSION,
-          created_at: now,
-          motivo: elegibilidade.motivo,
-          nome: formData.nome.trim(),
-          canal_de_retorno: canalDeRetorno,
-          objetivo: objetivoFinal,
-          proximidade: formData.proximidade,
-          ocupacao: formData.ocupacao,
-          profissao: profissaoFinal,
-          prioridade_nota: prioridade.nota,
-          prioridade_faixa: prioridade.faixa,
-          prioridade_matriz: prioridade.matriz,
-          prioridade_motivo: prioridade.motivo,
-          interesse_em_visita: formData.interesse_em_visita,
-          utm_source: utmSource,
-          utm_medium: utmMedium,
-          utm_campaign: utmCampaign,
-          attribution_status: attributionStatus,
-          status: 'PENDENTE',
-        })
-        await createRecord('lead_handoff_events', {
-          event_id: crypto.randomUUID(),
-          handoff_id: handoffId,
-          lead_submission_id: leadSubmissionId.current,
-          event_type: 'HANDOFF_CREATED',
-          occurred_at: now,
-          payload: { status: 'PENDENTE', motivo: elegibilidade.motivo },
-        })
-        setElegibilidadeBloqueio(elegibilidade)
+      // Unicidade (índice idx_lead_handoffs_submission): se este
+      // lead_submission_id já tem handoff (reenvio após falha parcial),
+      // não cria um segundo — a Fila já o tem.
+      try {
+        await pb
+          .collection('lead_handoffs')
+          .getFirstListItem(`lead_submission_id="${leadSubmissionId.current}"`)
+      } catch (erroBusca) {
+        if ((erroBusca as { status?: number })?.status === 404) {
+          await criarHandoffTriagem({
+            handoffId: crypto.randomUUID(),
+            leadSubmissionId: leadSubmissionId.current,
+            now,
+            motivo: motivoHandoff,
+            prioridade,
+            nome: formData.nome,
+            telefone: formData.telefone,
+            email: formData.email,
+            objetivo: objetivoFinal,
+            proximidade: formData.proximidade,
+            ocupacao: formData.ocupacao,
+            profissao: profissaoFinal,
+            interesse_em_visita: formData.interesse_em_visita,
+            utmSource,
+            utmMedium,
+            utmCampaign,
+            attributionStatus,
+          })
+        } else {
+          throw erroBusca
+        }
       }
 
       setStatusEnvio('success')
@@ -661,6 +638,7 @@ export function Index() {
         nome: formData.nome.trim(),
         telefone: formData.telefone.trim(),
         email: formData.email.trim(),
+        objetivo: objetivoFinal,
         proximidade: formData.proximidade,
         ocupacao: formData.ocupacao,
         profissao:
