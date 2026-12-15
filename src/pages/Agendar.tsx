@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import pb from '@/lib/pocketbase/client'
 import { avaliarElegibilidade } from '@/lib/elegibilidade'
 import { calcularPrioridade } from '@/lib/prioridade'
+import { concluirCasoFila, contextoFilaValido, type TriageContext } from '@/lib/filaAgendamento'
 
 // F2-IMP-003 / SPEC-2-001 — seleção e conclusão do agendamento.
 // Fluxo do lead: escolher slot ABERTO (RN-2.01) → preencher campos mínimos (F2-T003) →
@@ -418,6 +420,15 @@ const Agendar = () => {
         })
       }
       setAppointmentId(String(appointmentRecord.appointment_id))
+      // Fila → Agendar: o caso da fila (handoff) é concluído como AGENDADO com o
+      // evento HANDOFF_SCHEDULED. Falha não derruba o agendamento (lead já confirmado).
+      if (triage?.handoff && contextoFilaValido(triage.handoff)) {
+        try {
+          await concluirCasoFila(triage.handoff, pb.authStore.record?.id || 'atendente-fila')
+        } catch (erroFila) {
+          console.error('Falha ao concluir o caso da fila como AGENDADO:', erroFila)
+        }
+      }
       setStep('confirmado')
     } catch (err) {
       console.error(err)

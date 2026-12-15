@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
 import { rotuloPrioridade } from '@/lib/prioridade'
 
-export type HandoffStatus = 'PENDENTE' | 'ASSUMIDO' | 'ENCERRADO_SEM_AGENDAMENTO'
+export type HandoffStatus = 'PENDENTE' | 'ASSUMIDO' | 'ENCERRADO_SEM_AGENDAMENTO' | 'AGENDADO'
 
 export interface LeadHandoff {
   id: string
@@ -35,14 +35,87 @@ export interface LeadHandoff {
   responsavel_anterior?: string
 }
 
-const statuses: HandoffStatus[] = ['PENDENTE', 'ASSUMIDO', 'ENCERRADO_SEM_AGENDAMENTO']
+const statuses: HandoffStatus[] = ['PENDENTE', 'ASSUMIDO', 'ENCERRADO_SEM_AGENDAMENTO', 'AGENDADO']
+
+// Rótulos simples pedidos pelo gestor (12/2026): o valor cru do banco
+// (PENDENTE/ASSUMIDO/...) não aparece na tela.
+const ROTULO_STATUS: Record<HandoffStatus, string> = {
+  PENDENTE: 'Aguardando atendimento',
+  ASSUMIDO: 'Em atendimento',
+  ENCERRADO_SEM_AGENDAMENTO: 'Encerrado sem agendamento',
+  AGENDADO: 'Agendado',
+}
+
+const STATUS_CLASSE: Record<HandoffStatus, string> = {
+  PENDENTE: 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
+  ASSUMIDO: 'bg-green-50 text-green-800 dark:bg-green-950/60 dark:text-green-300',
+  ENCERRADO_SEM_AGENDAMENTO: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+  AGENDADO: 'bg-blue-50 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300',
+}
+
 const formatDate = (value?: string) => (value ? new Date(value).toLocaleString('pt-BR') : '—')
 
+// WhatsApp (ajuste do gestor, 12/2026): o canal chega como
+// "(71) 98827-1988 | e-mail" — o telefone vira link wa.me SEM mensagem pronta;
+// o texto do link é o próprio número.
+const partesDoCanal = (canal: string) =>
+  (canal || '')
+    .split('|')
+    .map((parte) => parte.trim())
+    .filter(Boolean)
+
+const telefoneDoCanal = (canal: string) =>
+  partesDoCanal(canal).find((parte) => parte.replace(/\D/g, '').length >= 10) || ''
+
+const emailDoCanal = (canal: string) =>
+  partesDoCanal(canal).find((parte) => parte.includes('@')) || ''
+
+// Só renderiza o link com 12–13 dígitos (55 + DDD + número) e DDD ≥ 11.
+const numeroWhatsApp = (telefone: string) => {
+  const digitos = telefone.replace(/\D/g, '').replace(/^0+/, '')
+  const completo = digitos.length >= 10 && digitos.length <= 11 ? `55${digitos}` : digitos
+  const partes = /^55(\d{2})(\d{8,9})$/.exec(completo)
+  if (!partes || Number(partes[1]) < 11) return ''
+  return completo
+}
+
+const formatarTelefone = (telefone: string) => {
+  const d = telefone.replace(/\D/g, '').replace(/^0+/, '')
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`
+  return telefone
+}
+
+const CanalContato = ({ canal }: { canal: string }) => {
+  const telefone = telefoneDoCanal(canal)
+  const whatsapp = numeroWhatsApp(telefone)
+  const email = emailDoCanal(canal)
+  return (
+    <dd className="flex flex-col gap-0.5">
+      {whatsapp ? (
+        <a
+          href={`https://wa.me/${whatsapp}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-semibold text-green-700 underline decoration-green-500/50 underline-offset-2 hover:text-green-800 dark:text-green-400 dark:hover:text-green-300"
+        >
+          {formatarTelefone(telefone)}
+        </a>
+      ) : (
+        <span>{telefone || '—'}</span>
+      )}
+      {email && <span>{email}</span>}
+    </dd>
+  )
+}
+
 const Queue = () => {
+  const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loginError, setLoginError] = useState('')
   const [handoffs, setHandoffs] = useState<LeadHandoff[]>([])
+  const [owners, setOwners] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [action, setAction] = useState('')
@@ -65,6 +138,7 @@ const Queue = () => {
         return a.created_at.localeCompare(b.created_at)
       })
       setHandoffs(ordenados)
+      void loadOwners()
     } catch (err) {
       console.error(err)
       setError('Não foi possível carregar a fila. Confirme que seu usuário tem o papel autorizado.')
@@ -76,6 +150,55 @@ const Queue = () => {
   useEffect(() => {
     if (pb.authStore.isValid) load()
   }, [])
+
+  // Dono com nome (não o id interno): a coleção users só permite a cada usuário
+  // ler a si mesmo, então a liderança busca os nomes pela rota do servidor
+  // (queue_owners.js). Consultor não tem a rota — cai no fallback abaixo.
+  const loadOwners = async () => {
+    try {
+      const resposta = await pb.send<{ owners: Record<string, string> }>(
+        '/backend/v1/queue/owners',
+        {
+          method: 'GET',
+        },
+      )
+      setOwners(resposta?.owners || {})
+    } catch {
+      setOwners({})
+    }
+  }
+
+  const nomeDono = (dono?: string) => {
+    if (!dono) return 'Sem dono'
+    if (owners[dono]) return owners[dono]
+    const registro = pb.authStore.record
+    if (registro && registro.id === dono) return registro.name || registro.email || dono
+    return dono
+  }
+
+  // Contexto da triagem enviado por /agendar (TriageContext), montado do handoff:
+  // o atendente escolhe o horário lá e o caso volta concluído como AGENDADO.
+  const contextoDoHandoff = (handoff: LeadHandoff) => ({
+    lead_submission_id: handoff.lead_submission_id,
+    nome: handoff.nome,
+    telefone: telefoneDoCanal(handoff.canal_de_retorno) || handoff.canal_de_retorno,
+    email: emailDoCanal(handoff.canal_de_retorno),
+    proximidade: handoff.proximidade,
+    ocupacao: handoff.ocupacao || '',
+    prioridade:
+      handoff.prioridade_nota != null
+        ? {
+            nota: handoff.prioridade_nota,
+            faixa: handoff.prioridade_faixa ?? 'sem_pontuacao',
+            matriz: handoff.prioridade_matriz || 'v1',
+            motivo: handoff.prioridade_motivo || '',
+          }
+        : undefined,
+  })
+
+  const agendarAula = (handoff: LeadHandoff) => {
+    navigate('/agendar', { state: contextoDoHandoff(handoff) })
+  }
 
   const login = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -276,8 +399,10 @@ const Queue = () => {
                           {handoff.handoff_id} · {formatDate(handoff.created_at)}
                         </p>
                       </div>
-                      <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-bold text-orange-700 dark:bg-orange-950/60 dark:text-orange-300">
-                        {handoff.status}
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-bold ${STATUS_CLASSE[handoff.status] ?? ''}`}
+                      >
+                        {ROTULO_STATUS[handoff.status] ?? handoff.status}
                       </span>
                       <span
                         className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200"
@@ -294,7 +419,7 @@ const Queue = () => {
                     <dl className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
                       <div>
                         <dt className="font-semibold text-slate-500">Canal</dt>
-                        <dd>{handoff.canal_de_retorno}</dd>
+                        <CanalContato canal={handoff.canal_de_retorno} />
                       </div>
                       <div>
                         <dt className="font-semibold text-slate-500">Versão</dt>
@@ -322,7 +447,7 @@ const Queue = () => {
                       </div>
                       <div>
                         <dt className="font-semibold text-slate-500">Dono</dt>
-                        <dd>{handoff.dono || 'Sem dono'}</dd>
+                        <dd>{nomeDono(handoff.dono)}</dd>
                       </div>
                     </dl>
                     <div className="mt-5 flex flex-wrap gap-3">
@@ -333,6 +458,15 @@ const Queue = () => {
                           className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
                         >
                           Assumir caso
+                        </button>
+                      )}
+                      {handoff.status === 'ASSUMIDO' && (
+                        <button
+                          disabled={action === handoff.id}
+                          onClick={() => agendarAula(handoff)}
+                          className="rounded-xl bg-green-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+                        >
+                          Agendar aula experimental
                         </button>
                       )}
                       {handoff.status === 'ASSUMIDO' && (
@@ -355,7 +489,7 @@ const Queue = () => {
                   key={status}
                   className="rounded-full bg-slate-100 px-3 py-1 dark:bg-slate-800"
                 >
-                  {status}
+                  {ROTULO_STATUS[status]}
                 </span>
               ))}
             </div>
