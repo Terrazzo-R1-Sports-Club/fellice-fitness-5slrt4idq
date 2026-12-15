@@ -38,9 +38,30 @@ type Step = 'grade' | 'dados' | 'confirmado' | 'encaminhado'
 const WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 
+// A grade é do clube em Salvador: "hoje" e o dia de cada slot são resolvidos no fuso
+// America/Bahia (não no fuso local do visitante, que pode estar em outro continente).
+// Nenhum slot de data passada é ofertado — a grade começa sempre no dia corrente.
+const FUSO_CLUBE = 'America/Bahia'
+
+const dataIsoNoFuso = (date: Date) =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: FUSO_CLUBE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date)
+
+const hojeNoClube = () => dataIsoNoFuso(new Date())
+
+const diaNoClube = (slotDatetime: string) => dataIsoNoFuso(new Date(slotDatetime.replace(' ', 'T')))
+
 const formatDay = (iso: string) => {
   const date = new Date(iso.replace(' ', 'T'))
-  return `${WEEKDAYS[date.getUTCDay()]}, ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`
+  // âncora 12:00 UTC: a extração da data nunca desloca um dia por fuso
+  const ancorado = new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), 12),
+  )
+  return `${WEEKDAYS[ancorado.getUTCDay()]}, ${ancorado.getUTCDate()} ${MONTHS[ancorado.getUTCMonth()]}`
 }
 
 const formatTime = (iso: string) => iso.slice(11, 16)
@@ -223,7 +244,13 @@ const Agendar = () => {
     loadOccupancy()
   }, [])
 
-  const byDay = slots.reduce<Record<string, Slot[]>>((acc, slot) => {
+  // REF-03 — "hoje" no fuso do clube, recalculado a cada montagem da grade. A grade nunca
+  // oferta data passada: slots cujo dia (resolvido no fuso America/Bahia) é anterior ao
+  // dia corrente são descartados — a grade começa sempre no dia corrente.
+  const hoje = hojeNoClube()
+  const slotsFuturos = slots.filter((slot) => diaNoClube(slot.slot_datetime) >= hoje)
+
+  const byDay = slotsFuturos.reduce<Record<string, Slot[]>>((acc, slot) => {
     const day = slot.slot_datetime.slice(0, 10)
     acc[day] = acc[day] || []
     acc[day].push(slot)
@@ -452,7 +479,7 @@ const Agendar = () => {
               </p>
             )}
             {loadingSlots && <p className="text-slate-500">Carregando horários...</p>}
-            {!loadingSlots && !loadError && occupancyError && slots.length > 0 && (
+            {!loadingSlots && !loadError && occupancyError && slotsFuturos.length > 0 && (
               <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
                 Não foi possível carregar a quantidade de vagas agora. Os horários seguem
                 disponíveis, mas sem contagem de vagas.
@@ -469,7 +496,7 @@ const Agendar = () => {
                 </button>
               </div>
             )}
-            {!loadingSlots && !loadError && slots.length === 0 && (
+            {!loadingSlots && !loadError && slotsFuturos.length === 0 && (
               <div className="rounded-2xl border border-dashed border-orange-200 p-8 text-center dark:border-slate-700">
                 <p className="font-semibold">Nenhum horário disponível no momento.</p>
                 <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
@@ -533,7 +560,7 @@ const Agendar = () => {
                   </div>
                 </div>
               ))}
-            {!loadingSlots && slots.length > 0 && (
+            {!loadingSlots && slotsFuturos.length > 0 && (
               <button
                 disabled={sending}
                 onClick={requestHuman}
