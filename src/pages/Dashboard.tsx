@@ -345,7 +345,7 @@ export const Dashboard = () => {
 
   const freeze = async () => {
     if (!canFreeze) {
-      setError('Somente o Champion pode congelar o baseline.')
+      setError('Somente o Champion pode congelar a referência de conversão.')
       return
     }
     if (!reason.trim()) {
@@ -368,10 +368,11 @@ export const Dashboard = () => {
       }
     } catch (err) {
       console.error(err)
-      if (statusFor(err) === 403) setError('Apenas Champion pode congelar o baseline.')
+      if (statusFor(err) === 403)
+        setError('Apenas Champion pode congelar a referência de conversão.')
       else if (statusFor(err) === 409)
         setError('Congelamento não realizado: verifique as fontes e os dados agregados do período.')
-      else setError('Não foi possível congelar o baseline.')
+      else setError('Não foi possível congelar a referência de conversão.')
     } finally {
       setFreezeBusy(false)
     }
@@ -429,8 +430,8 @@ export const Dashboard = () => {
     return data.timeline.map((t) => ({
       date: formatDateOnly(t.date),
       fullDate: t.date,
-      Submissões: t.submissions,
-      Encaminhamentos: t.handoffs,
+      'Leads captados': t.submissions,
+      'Enviados para atendimento': t.handoffs,
       Agendamentos: t.appointments,
     }))
   }, [data?.timeline])
@@ -735,7 +736,7 @@ export const Dashboard = () => {
                           </span>
                         </>
                       ) : (
-                        <span className="text-slate-400">submissões do formulário</span>
+                        <span className="text-slate-400">leads captados no formulário</span>
                       )}
                     </div>
                   </article>
@@ -744,7 +745,7 @@ export const Dashboard = () => {
                   <article className="rounded-2xl border border-orange-100 bg-white p-5 shadow-sm transition-all hover:border-orange-200 dark:border-slate-800 dark:bg-slate-900">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                        Encaminhamentos
+                        Enviados para atendimento
                       </span>
                       <div className="rounded-xl bg-blue-50 p-2 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
                         <UserCheck className="h-4 w-4" />
@@ -851,7 +852,9 @@ export const Dashboard = () => {
                           </span>
                         </>
                       ) : (
-                        <span className="text-slate-400">agendamentos ÷ encaminhamentos</span>
+                        <span className="text-slate-400">
+                          agendamentos ÷ enviados para atendimento
+                        </span>
                       )}
                     </div>
                   </article>
@@ -860,7 +863,7 @@ export const Dashboard = () => {
                   <article className="rounded-2xl border border-orange-100 bg-white p-5 shadow-sm transition-all hover:border-orange-200 dark:border-slate-800 dark:bg-slate-900">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                        Cobertura Atribuição
+                        Leads com origem identificada
                       </span>
                       <div className="rounded-xl bg-purple-50 p-2 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400">
                         <Compass className="h-4 w-4" />
@@ -894,10 +897,11 @@ export const Dashboard = () => {
                     </div>
                     <div className="flex items-center gap-3 text-xs text-slate-500">
                       <span className="flex items-center gap-1.5">
-                        <span className="h-3 w-3 rounded-full bg-orange-500"></span> Submissões
+                        <span className="h-3 w-3 rounded-full bg-orange-500"></span> Leads captados
                       </span>
                       <span className="flex items-center gap-1.5">
-                        <span className="h-3 w-3 rounded-full bg-sky-500"></span> Encaminhamentos
+                        <span className="h-3 w-3 rounded-full bg-sky-500"></span> Enviados para
+                        atendimento
                       </span>
                       <span className="flex items-center gap-1.5">
                         <span className="h-3 w-3 rounded-full bg-emerald-500"></span> Agendamentos
@@ -959,7 +963,7 @@ export const Dashboard = () => {
                           />
                           <Area
                             type="monotone"
-                            dataKey="Submissões"
+                            dataKey={'Leads captados'}
                             stroke="#ea580c"
                             strokeWidth={2}
                             fillOpacity={1}
@@ -967,7 +971,7 @@ export const Dashboard = () => {
                           />
                           <Area
                             type="monotone"
-                            dataKey="Encaminhamentos"
+                            dataKey={'Enviados para atendimento'}
                             stroke="#0284c7"
                             strokeWidth={2}
                             fillOpacity={1}
@@ -1036,7 +1040,7 @@ export const Dashboard = () => {
                           />
                           <Bar
                             dataKey="submissions"
-                            name="Submissões"
+                            name="Leads captados"
                             fill="#ea580c"
                             radius={[0, 6, 6, 0]}
                           />
@@ -1270,7 +1274,7 @@ export const Dashboard = () => {
                     </p>
                     <h3 className="text-lg font-black">Conversão por Campanha (utm_campaign)</h3>
                     <p className="text-xs text-slate-500">
-                      Volume de submissões vs. agendamentos concluídos gerados por cada campanha
+                      Volume de leads captados vs. agendamentos concluídos gerados por cada campanha
                     </p>
                   </div>
 
@@ -1305,7 +1309,7 @@ export const Dashboard = () => {
                         <Legend wrapperStyle={{ paddingTop: '10px' }} />
                         <Bar
                           dataKey="submissions"
-                          name="Submissões"
+                          name="Leads captados"
                           fill="#f97316"
                           radius={[4, 4, 0, 0]}
                         />
@@ -1575,7 +1579,7 @@ export const Dashboard = () => {
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-[0.2em] text-orange-600 dark:text-orange-400">
-                    Baseline Versionado · Append-Only
+                    Referências de conversão · Histórico imutável
                   </p>
                   <h2 className="mt-1 text-2xl font-black">Histórico de Versões Congeladas</h2>
                   <p className="mt-1 text-xs text-slate-500">
@@ -1592,7 +1596,7 @@ export const Dashboard = () => {
                       className="rounded-2xl border border-slate-200 p-4 transition-colors dark:border-slate-700"
                     >
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <h3 className="font-bold">Baseline v{baseline.version}</h3>
+                        <h3 className="font-bold">Referência de conversão v{baseline.version}</h3>
                         <span className="text-xs font-semibold">
                           {baseline.calculation_status === 'NAO_CALCULAVEL'
                             ? 'Não calculável'
@@ -1612,13 +1616,13 @@ export const Dashboard = () => {
                         Período: {baseline.period.from} a {baseline.period.to} · numerador{' '}
                         {formatCount(baseline.numerator)} ÷ denominador{' '}
                         {formatCount(baseline.denominator)} · taxa {formatRate(baseline.rate)} ·
-                        cobertura {formatRate(baseline.coverage)}
+                        origem identificada {formatRate(baseline.coverage)}
                       </p>
                       <p className="mt-1 text-xs text-slate-500">
                         {baseline.formula} · congelado por {baseline.frozen_by} · suficiência{' '}
                         {formatRate(baseline.sufficiency_coverage)} (
                         {formatCount(baseline.sufficient_submissions)}/
-                        {formatCount(baseline.total_submissions)}, limiar{' '}
+                        {formatCount(baseline.total_submissions)}, mínimo para confiável{' '}
                         {formatRate(baseline.sufficiency_threshold)}, {baseline.period_timezone})
                         {baseline.reason ? ` · motivo: ${baseline.reason}` : ''}
                       </p>
@@ -1651,7 +1655,7 @@ export const Dashboard = () => {
                         maxLength={500}
                         value={reason}
                         onChange={(event) => setReason(event.target.value)}
-                        placeholder="Descreva a razão da fixação do baseline para auditoria..."
+                        placeholder="Descreva o motivo para congelar a referência de conversão, para auditoria..."
                         className="mt-1 min-h-20 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs focus:border-orange-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950"
                       />
                     </label>
@@ -1660,7 +1664,7 @@ export const Dashboard = () => {
                       onClick={() => void freeze()}
                       className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-orange-600 px-4 text-xs font-bold text-white transition-all hover:bg-orange-700 disabled:opacity-50"
                     >
-                      {freezeBusy ? 'Congelando...' : 'Congelar Baseline Oficial'}
+                      {freezeBusy ? 'Congelando...' : 'Congelar referência oficial'}
                       <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                   </div>

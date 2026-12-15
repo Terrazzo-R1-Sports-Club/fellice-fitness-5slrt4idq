@@ -143,7 +143,9 @@ const Queue = () => {
       await load()
     } catch (err) {
       console.error(err)
-      setError(err instanceof Error ? err.message : 'Não foi possível atualizar o encaminhamento.')
+      setError(
+        err instanceof Error ? err.message : 'Não foi possível atualizar o envio para atendimento.',
+      )
     } finally {
       setAction('')
     }
@@ -252,7 +254,7 @@ const Queue = () => {
               <p>Carregando fila...</p>
             ) : handoffs.length === 0 ? (
               <p className="rounded-2xl border border-dashed border-orange-200 p-8 text-center text-slate-600 dark:border-slate-700 dark:text-slate-300">
-                Nenhum encaminhamento encontrado.
+                Nenhum envio para atendimento encontrado.
               </p>
             ) : (
               <div className="grid gap-5 lg:grid-cols-2">

@@ -190,7 +190,7 @@ const Funnel = () => {
     ['Entrada', stages?.entrada],
     ['Início da triagem', stages?.inicio],
     ['Triagem concluída', stages?.triagem_concluida],
-    ['Encaminhamento humano', stages?.encaminhamento_humano],
+    ['Enviados para atendimento', stages?.encaminhamento_humano],
     ['Agendamento concluído', stages?.agendamento_concluido],
     ['Qualificado não agendou', stages?.qualificado_nao_agendou],
   ] as const
@@ -373,7 +373,7 @@ const Funnel = () => {
                           {formatCount(metric?.denominator)}
                         </p>
                         <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-                          encaminhamentos humanos
+                          leads enviados para atendimento
                         </p>
                       </div>
                       <div className="rounded-2xl bg-emerald-50 p-4 dark:bg-emerald-950/40">
@@ -393,17 +393,17 @@ const Funnel = () => {
 
                   <article className="rounded-3xl border border-orange-100 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                     <p className="text-xs font-bold uppercase tracking-[0.2em] text-orange-600">
-                      Cobertura de atribuição
+                      Leads com origem identificada
                     </p>
                     <h2 className="mt-2 text-2xl font-black">
                       {formatRate(coverage?.cobertura_completa)}
                     </h2>
                     <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-                      Submissões com origem completa no período.
+                      Leads com origem completa no período.
                     </p>
                     <dl className="mt-5 space-y-3 text-sm">
                       <div className="flex justify-between gap-4">
-                        <dt>Submissões</dt>
+                        <dt>Leads captados</dt>
                         <dd className="font-bold">{formatCount(coverage?.total_submissoes)}</dd>
                       </div>
                       <div className="flex justify-between gap-4">
@@ -456,7 +456,7 @@ const Funnel = () => {
                         </dd>
                       </div>
                       <div className="flex justify-between gap-4">
-                        <dt>Sem submissão correspondente</dt>
+                        <dt>Agendamentos sem origem no formulário</dt>
                         <dd className="font-bold text-orange-700 dark:text-orange-300">
                           {formatCount(linkage?.agendamentos_sem_submissao)}
                         </dd>
@@ -479,7 +479,7 @@ const Funnel = () => {
                         </dd>
                       </div>
                       <div className="flex justify-between gap-4">
-                        <dt>chaves de encaminhamento</dt>
+                        <dt>casos enviados para atendimento</dt>
                         <dd className="font-bold">
                           {formatCount(data.deduplication?.human_handoff_keys)}
                         </dd>
