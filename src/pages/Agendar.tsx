@@ -214,8 +214,12 @@ const Agendar = () => {
       let page = 1
       for (;;) {
         if (page > MAX_PAGINAS_SLOTS) break
+        // O valor do filtro precisa ir codificado na query string: sem
+        // encodeURIComponent, o "&&" segue literal e o servidor o interpreta
+        // como separador de parâmetros, truncando o filtro (400).
+        const filtro = encodeURIComponent("(status='ABERTO' && slot_datetime > @now)")
         const response = await fetch(
-          `${BACKEND_URL}/api/collections/agenda_slots/records?filter=(status='ABERTO' && slot_datetime > @now)&sort=slot_datetime&page=${page}&perPage=${PER_PAGE_SLOTS}`,
+          `${BACKEND_URL}/api/collections/agenda_slots/records?filter=${filtro}&sort=slot_datetime&page=${page}&perPage=${PER_PAGE_SLOTS}`,
         )
         if (!response.ok) throw new Error(`Falha ao carregar grade (${response.status})`)
         const data = await response.json()
