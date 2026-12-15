@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T18:20:27.210Z",
+  "generatedAt": "2026-12-15T18:46:17.638Z",
   "collections": [
     {
       "name": "users",
@@ -543,7 +543,7 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["PENDENTE", "ASSUMIDO", "ENCERRADO_SEM_AGENDAMENTO"]
+          "selectValues": ["PENDENTE", "ASSUMIDO", "ENCERRADO_SEM_AGENDAMENTO", "AGENDADO"]
         },
         {
           "name": "dono",
@@ -658,7 +658,8 @@
             "HANDOFF_ASSUMED",
             "HANDOFF_REASSIGNED",
             "HANDOFF_CLOSED",
-            "HANDOFF_FAILED"
+            "HANDOFF_FAILED",
+            "HANDOFF_SCHEDULED"
           ]
         },
         {
