@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T20:07:38.234Z",
+  "generatedAt": "2026-12-15T20:49:20.851Z",
   "collections": [
     {
       "name": "users",
@@ -435,10 +435,10 @@
       "name": "lead_handoffs",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\" && (@request.auth.role = \"champion\" || @request.auth.role = \"gestao\" || @request.auth.role = \"subgerente\" || @request.auth.role = \"consultor\")",
-        "view": "@request.auth.id != \"\" && (@request.auth.role = \"champion\" || @request.auth.role = \"gestao\" || @request.auth.role = \"subgerente\" || @request.auth.role = \"consultor\")",
+        "list": "@request.auth.id != \"\" && (@request.auth.role = \"gestao\" || @request.auth.role = \"champion\" || @request.auth.role = \"subgerente\" || (@request.auth.role = \"consultor\" && (status = \"PENDENTE\" || dono = @request.auth.id)))",
+        "view": "@request.auth.id != \"\" && (@request.auth.role = \"gestao\" || @request.auth.role = \"champion\" || @request.auth.role = \"subgerente\" || (@request.auth.role = \"consultor\" && (status = \"PENDENTE\" || dono = @request.auth.id)))",
         "create": "",
-        "update": "@request.auth.id != \"\" && (@request.auth.role = \"champion\" || @request.auth.role = \"gestao\" || @request.auth.role = \"subgerente\" || @request.auth.role = \"consultor\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.role = \"gestao\" || @request.auth.role = \"champion\" || @request.auth.role = \"subgerente\" || (@request.auth.role = \"consultor\" && (status = \"PENDENTE\" || dono = @request.auth.id)))",
         "delete": null
       },
       "fields": [
