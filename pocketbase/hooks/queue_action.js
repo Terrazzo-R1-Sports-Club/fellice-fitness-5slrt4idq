@@ -19,6 +19,7 @@ routerAdd(
       role === 'champion' ||
       role === 'gestao' ||
       role === 'supervisora' ||
+      role === 'subgerente' ||
       (role === 'consultor' && action === 'ASSUME')
     const settings = $app.findFirstRecordByData('lead_queue_settings', 'singleton_id', 'default')
     if (settings.get('enabled') !== true) {

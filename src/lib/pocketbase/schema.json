@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T18:03:05.803Z",
+  "generatedAt": "2026-12-15T18:20:27.210Z",
   "collections": [
     {
       "name": "users",
@@ -435,10 +435,10 @@
       "name": "lead_handoffs",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\" && (@request.auth.role = \"champion\" || @request.auth.role = \"consultor\")",
-        "view": "@request.auth.id != \"\" && (@request.auth.role = \"champion\" || @request.auth.role = \"consultor\")",
+        "list": "@request.auth.id != \"\" && (@request.auth.role = \"champion\" || @request.auth.role = \"gestao\" || @request.auth.role = \"subgerente\" || @request.auth.role = \"consultor\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.role = \"champion\" || @request.auth.role = \"gestao\" || @request.auth.role = \"subgerente\" || @request.auth.role = \"consultor\")",
         "create": "",
-        "update": "@request.auth.id != \"\" && (@request.auth.role = \"champion\" || @request.auth.role = \"consultor\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.role = \"champion\" || @request.auth.role = \"gestao\" || @request.auth.role = \"subgerente\" || @request.auth.role = \"consultor\")",
         "delete": null
       },
       "fields": [
@@ -767,8 +767,8 @@
       "name": "lead_appointments",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\" && (@request.auth.role = \"champion\" || @request.auth.role = \"gestao\" || @request.auth.role = \"supervisora\" || (@request.auth.role = \"consultor\" && (dono = @request.auth.id || status = \"ENCAMINHAMENTO_HUMANO\")))",
-        "view": "@request.auth.id != \"\" && (@request.auth.role = \"champion\" || @request.auth.role = \"gestao\" || @request.auth.role = \"supervisora\" || (@request.auth.role = \"consultor\" && (dono = @request.auth.id || status = \"ENCAMINHAMENTO_HUMANO\")))",
+        "list": "@request.auth.id != \"\" && (@request.auth.role = \"champion\" || @request.auth.role = \"gestao\" || @request.auth.role = \"supervisora\" || @request.auth.role = \"subgerente\" || (@request.auth.role = \"consultor\" && (dono = @request.auth.id || status = \"ENCAMINHAMENTO_HUMANO\")))",
+        "view": "@request.auth.id != \"\" && (@request.auth.role = \"champion\" || @request.auth.role = \"gestao\" || @request.auth.role = \"supervisora\" || @request.auth.role = \"subgerente\" || (@request.auth.role = \"consultor\" && (dono = @request.auth.id || status = \"ENCAMINHAMENTO_HUMANO\")))",
         "create": "",
         "update": "@request.auth.id != \"\" && (@request.auth.role = \"champion\" || @request.auth.role = \"gestao\" || @request.auth.role = \"supervisora\" || @request.auth.role = \"consultor\")",
         "delete": null
@@ -1041,8 +1041,8 @@
       "name": "lead_appointment_events",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\" && (@request.auth.role = \"champion\" || @request.auth.role = \"gestao\" || @request.auth.role = \"supervisora\" || @request.auth.role = \"consultor\")",
-        "view": "@request.auth.id != \"\" && (@request.auth.role = \"champion\" || @request.auth.role = \"gestao\" || @request.auth.role = \"supervisora\" || @request.auth.role = \"consultor\")",
+        "list": "@request.auth.id != \"\" && (@request.auth.role = \"champion\" || @request.auth.role = \"gestao\" || @request.auth.role = \"supervisora\" || @request.auth.role = \"subgerente\" || @request.auth.role = \"consultor\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.role = \"champion\" || @request.auth.role = \"gestao\" || @request.auth.role = \"supervisora\" || @request.auth.role = \"subgerente\" || @request.auth.role = \"consultor\")",
         "create": "",
         "update": null,
         "delete": null

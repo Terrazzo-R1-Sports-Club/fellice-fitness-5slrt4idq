@@ -8,7 +8,12 @@ routerAdd(
     const actor = e.auth
     if (!actor) return e.unauthorizedError('Autenticação necessária.')
     const role = actor.getString('role', '')
-    if (role !== 'champion' && role !== 'gestao' && role !== 'supervisora') {
+    if (
+      role !== 'champion' &&
+      role !== 'gestao' &&
+      role !== 'supervisora' &&
+      role !== 'subgerente'
+    ) {
       return e.forbiddenError('Sem permissão para controlar a consolidação.')
     }
     const body = e.requestInfo().body || {}

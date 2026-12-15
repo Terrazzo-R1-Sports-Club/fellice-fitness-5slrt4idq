@@ -14,7 +14,12 @@ onRecordCreateRequest((e) => {
   if (controlled.indexOf(eventType) >= 0) {
     const actor = e.auth
     const role = actor ? actor.getString('role', '') : ''
-    if (role !== 'champion' && role !== 'gestao' && role !== 'supervisora') {
+    if (
+      role !== 'champion' &&
+      role !== 'gestao' &&
+      role !== 'supervisora' &&
+      role !== 'subgerente'
+    ) {
       throw new ForbiddenError('Evento operacional deve ser criado pela ação autorizada.')
     }
     throw new ForbiddenError('Use a rota atômica da fila para registrar este evento.')

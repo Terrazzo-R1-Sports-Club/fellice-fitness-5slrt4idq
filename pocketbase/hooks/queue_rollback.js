@@ -12,8 +12,15 @@ routerAdd(
     const actor = e.auth
     if (!actor) return e.unauthorizedError('Autenticação necessária.')
     const role = actor.getString('role', '')
-    if (role !== 'champion' && role !== 'gestao' && role !== 'supervisora') {
-      return e.forbiddenError('Somente Gestão, Supervisora ou Champion pode executar rollback.')
+    if (
+      role !== 'champion' &&
+      role !== 'gestao' &&
+      role !== 'supervisora' &&
+      role !== 'subgerente'
+    ) {
+      return e.forbiddenError(
+        'Somente Gestão, Subgerente, Supervisora ou Champion pode executar rollback.',
+      )
     }
     if (action !== 'ROLLBACK' && action !== 'RESTORE')
       return e.badRequestError('Ação de rollback inválida.')

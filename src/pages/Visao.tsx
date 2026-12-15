@@ -194,7 +194,13 @@ const Visao = () => {
   // F2-IMP-007 / CA-2.07: fila única — o primeiro consultor disponível assume a
   // tentativa em ENCAMINHAMENTO_HUMANO sem dono; o sistema registra dono + assumed_at
   // (assumed_at é gravado pelo servidor) + evento APPOINTMENT_ASSUMED na trilha.
-  const canOperateQueue = myRole === 'champion' || myRole === 'gestao' || myRole === 'supervisora'
+  // 12/2026 — gestao, champion e subgerente têm acesso total às áreas da equipe;
+  // o gate local espelha o canOperate do hook queue_action (autoridade final).
+  const canOperateQueue =
+    myRole === 'champion' ||
+    myRole === 'gestao' ||
+    myRole === 'supervisora' ||
+    myRole === 'subgerente'
 
   const loadQueueControl = async () => {
     if (!pb.authStore.isValid) return
@@ -442,7 +448,8 @@ const Visao = () => {
         role !== 'champion' &&
         role !== 'consultor' &&
         role !== 'gestao' &&
-        role !== 'supervisora'
+        role !== 'supervisora' &&
+        role !== 'subgerente'
       ) {
         pb.authStore.clear()
         throw new Error('Papel não autorizado')
