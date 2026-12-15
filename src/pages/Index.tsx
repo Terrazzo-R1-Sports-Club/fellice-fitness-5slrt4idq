@@ -23,7 +23,7 @@ import type { ResultadoElegibilidade } from '@/lib/elegibilidade'
 import { calcularPrioridade } from '@/lib/prioridade'
 import type { Prioridade } from '@/lib/prioridade'
 import { criarHandoffTriagem } from '@/lib/handoffTriagem'
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -351,6 +351,10 @@ export function Index() {
 
   const startedAt = useRef(new Date().toISOString())
   const leadSubmissionId = useRef(crypto.randomUUID())
+  // Handoff da Fila criado na conclusão da triagem (ou já existente), levado
+  // para /agendar concluir o caso como AGENDADO; e o objetivo final gravado.
+  const handoffFilaRef = useRef<{ id: string; handoffId: string } | null>(null)
+  const objetivoFinalRef = useRef('')
   const startedEventRecorded = useRef(false)
   const inputNomeId = useId()
   const inputTelefoneId = useId()
@@ -502,10 +506,15 @@ export function Index() {
     // Etapa 4 em multi-seleção: todos os objetivos escolhidos seguem no lead
     // (lead_submissions.objetivo é texto desde a migração 0082).
     const objetivoFinal = formatarObjetivos(formData.objetivos)
+    objetivoFinalRef.current = objetivoFinal
 
     // REF-05 — pontuação determinística (matriz v1) calculada na conclusão da
     // triagem e gravada junto da submissão; valor e motivo rastreáveis.
     const prioridade = calcularPrioridade(formData.ocupacao, profissaoFinal)
+
+    // Handoff da fila criado nesta conclusão (ou já existente); /agendar o usa
+    // para concluir o caso como AGENDADO quando o lead agenda sózinho.
+    handoffFilaRef.current = null
 
     try {
       await createRecord('lead_submissions', {
@@ -578,14 +587,17 @@ export function Index() {
 
       // Unicidade (índice idx_lead_handoffs_submission): se este
       // lead_submission_id já tem handoff (reenvio após falha parcial),
-      // não cria um segundo — a Fila já o tem.
+      // não cria um segundo — a Fila já o tem. O id do handoff criado
+      // (ou já existente) vai para /agendar, que conclui o caso como
+      // AGENDADO quando o lead agenda sozinho pela grade.
       try {
-        await pb
+        const existente = await pb
           .collection('lead_handoffs')
           .getFirstListItem(`lead_submission_id="${leadSubmissionId.current}"`)
+        handoffFilaRef.current = { id: existente.id, handoffId: existente.handoff_id }
       } catch (erroBusca) {
         if ((erroBusca as { status?: number })?.status === 404) {
-          await criarHandoffTriagem({
+          handoffFilaRef.current = await criarHandoffTriagem({
             handoffId: crypto.randomUUID(),
             leadSubmissionId: leadSubmissionId.current,
             now,
@@ -638,7 +650,7 @@ export function Index() {
         nome: formData.nome.trim(),
         telefone: formData.telefone.trim(),
         email: formData.email.trim(),
-        objetivo: objetivoFinal,
+        objetivo: objetivoFinalRef.current,
         proximidade: formData.proximidade,
         ocupacao: formData.ocupacao,
         profissao:
@@ -651,6 +663,14 @@ export function Index() {
             ? `Outros: ${formData.profissao_outros.trim()}`
             : formData.profissao,
         ),
+        handoff: handoffFilaRef.current
+          ? {
+              id: handoffFilaRef.current.id,
+              handoff_id: handoffFilaRef.current.handoffId,
+              lead_submission_id: leadSubmissionId.current,
+              status: 'PENDENTE',
+            }
+          : undefined,
       },
     })
   }

@@ -13,6 +13,7 @@ export type TriageContext = {
   proximidade: string
   ocupacao: string
   profissao?: string
+  objetivo?: string
   prioridade?: {
     nota: number
     faixa: 'alta' | 'media' | 'baixa' | 'sem_pontuacao'

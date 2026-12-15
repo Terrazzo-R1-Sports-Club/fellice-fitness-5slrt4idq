@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
-import { rotuloPrioridade } from '@/lib/prioridade'
 
 export type HandoffStatus = 'PENDENTE' | 'ASSUMIDO' | 'ENCERRADO_SEM_AGENDAMENTO' | 'AGENDADO'
 
@@ -16,6 +15,7 @@ export interface LeadHandoff {
   nome: string
   canal_de_retorno: string
   objetivo: string
+  profissao?: string
   proximidade: string
   ocupacao?: string
   interesse_em_visita: string
@@ -132,14 +132,13 @@ const Queue = () => {
       const result = await pb
         .collection<LeadHandoff>('lead_handoffs')
         .getFullList({ sort: '-created_at' })
-      // REF-05 — Fila reordena por prioridade: nota desc; empate = mais antigo
-      // primeiro (insumo 3/3 aprovado em 06/11/2026).
-      const ordem: Record<string, number> = { alta: 3, media: 2, baixa: 1, sem_pontuacao: 0 }
+      // Regra do gestor (12/2026): dentro de cada status, casos ordenados pela
+      // nota de prioridade — maior primeiro; empate = triagem mais recente primeiro.
       const ordenados = [...result].sort((a, b) => {
-        const oa = ordem[a.prioridade_faixa ?? 'sem_pontuacao'] ?? 0
-        const ob = ordem[b.prioridade_faixa ?? 'sem_pontuacao'] ?? 0
-        if (oa !== ob) return ob - oa
-        return a.created_at.localeCompare(b.created_at)
+        const na = a.prioridade_nota ?? 0
+        const nb = b.prioridade_nota ?? 0
+        if (na !== nb) return nb - na
+        return b.created_at.localeCompare(a.created_at)
       })
       setHandoffs(ordenados)
       void loadOwners()
@@ -189,6 +188,8 @@ const Queue = () => {
     email: emailDoCanal(handoff.canal_de_retorno),
     proximidade: handoff.proximidade,
     ocupacao: handoff.ocupacao || '',
+    objetivo: handoff.objetivo || '',
+    profissao: handoff.profissao || handoff.ocupacao || '',
     prioridade:
       handoff.prioridade_nota != null
         ? {
@@ -453,12 +454,9 @@ const Queue = () => {
                             className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200"
                             title={handoff.prioridade_motivo || 'sem resposta de rotina'}
                           >
-                            {rotuloPrioridade({
-                              nota: handoff.prioridade_nota ?? 0,
-                              faixa: handoff.prioridade_faixa ?? 'sem_pontuacao',
-                              matriz: '',
-                              motivo: '',
-                            })}
+                            {handoff.prioridade_nota != null && handoff.prioridade_nota > 0
+                              ? `Nota ${handoff.prioridade_nota}`
+                              : 'Sem pontuação'}
                           </span>
                         </div>
                         <dl className="mt-5 grid gap-3 text-sm sm:grid-cols-2">

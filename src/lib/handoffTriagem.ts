@@ -5,7 +5,6 @@ export interface HandoffMirrorInput {
   now: string
   motivo: string
   leadSubmissionId: string
-  status: 'PENDENTE'
   prioridade: { nota: number; faixa: string; matriz: string; motivo: string }
   nome: string
   telefone: string
@@ -22,6 +21,8 @@ export interface HandoffMirrorInput {
 }
 
 export interface HandoffMirrorResult {
+  /** id do registro lead_handoffs criado (usado para concluir o caso como AGENDADO em /agendar) */
+  id: string
   handoffId: string
   status: 'PENDENTE'
 }
@@ -30,7 +31,7 @@ export interface HandoffMirrorResult {
 // com nome, canal de retorno e objetivo do lead (nunca em branco).
 export async function criarHandoffTriagem(input: HandoffMirrorInput): Promise<HandoffMirrorResult> {
   const canalDeRetorno = `${input.telefone.trim()} | ${input.email.trim()}`
-  await createRecord('lead_handoffs', {
+  const rec = await createRecord('lead_handoffs', {
     handoff_id: input.handoffId,
     lead_submission_id: input.leadSubmissionId,
     form_id: 'fellice-captura-01',
@@ -62,5 +63,5 @@ export async function criarHandoffTriagem(input: HandoffMirrorInput): Promise<Ha
     occurred_at: input.now,
     payload: { status: 'PENDENTE', motivo: input.motivo },
   })
-  return { handoffId: input.handoffId, status: 'PENDENTE' }
+  return { id: rec.id, handoffId: input.handoffId, status: 'PENDENTE' }
 }

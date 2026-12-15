@@ -277,6 +277,22 @@ const Agendar = () => {
   // capacidade própria do slot na grade — o servidor recusa reservas acima dela.
   const capacidadeSlot = (slot: Slot) => Math.min(slot.capacity, VAGAS_POR_HORARIO)
 
+  // Espelho com dados do lead (12/2026): quando há contexto da triagem, os registros
+  // gravam nome/telefone/objetivo/profissão — não mais anônimos. Sem triagem
+  // (acesso direto), mantém o comportamento anterior (sem dados para preencher).
+  const espelhoDoLead = () => {
+    if (!triageValida || !triage) return {}
+    return {
+      nome: triage.nome.trim(),
+      telefone_ou_canal_de_retorno: triage.telefone.trim(),
+      profissao: triage.profissao || triage.ocupacao || '',
+      objetivo: triage.objetivo || '',
+      localidade:
+        triage.proximidade === 'Trabalho na região do Itaigara' ? 'comercial' : 'residencial',
+      email: triage.email.trim(),
+    }
+  }
+
   const handoffToHuman = async (reason: string) => {
     const now = new Date().toISOString()
     // REF-05 — prioridade da triagem (ou calculada aqui, se acesso direto) vai
@@ -284,6 +300,7 @@ const Agendar = () => {
     const prioridadeAgendamento =
       triage?.prioridade ?? calcularPrioridade(triage?.ocupacao, triage?.profissao)
     const appointment = await createRecord('lead_appointments', {
+      ...espelhoDoLead(),
       appointment_id: crypto.randomUUID(),
       lead_submission_id: leadSubmissionId.current,
       form_id: FORM_ID,
@@ -338,6 +355,7 @@ const Agendar = () => {
       if (existingAppointment && existingAppointment.slot_id !== selected.slot_id) {
         // RN-2.06: reescolha de slot atualiza a mesma tentativa (não duplica)
         appointmentRecord = await updateRecord('lead_appointments', existingAppointment.id, {
+          ...espelhoDoLead(),
           slot_id: selected.slot_id,
           slot_datetime: selected.slot_datetime,
           slot_duration_min: selected.slot_duration_min,
@@ -365,6 +383,7 @@ const Agendar = () => {
         })
       } else {
         appointmentRecord = await createRecord('lead_appointments', {
+          ...espelhoDoLead(),
           appointment_id: crypto.randomUUID(),
           lead_submission_id: leadSubmissionId.current,
           form_id: FORM_ID,
