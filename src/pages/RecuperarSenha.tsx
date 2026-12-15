@@ -4,7 +4,26 @@ import pb from '@/lib/pocketbase/client'
 
 // T01-PWD — Página "esqueci minha senha": pede o e-mail e dispara o
 // requestPasswordReset nativo do PocketBase. E-mail inexistente NÃO revela
-// a existência da conta: a mensagem de sucesso é sempre genérica.
+// a existência da conta: o PocketBase responde 204 mesmo sem achar o e-mail,
+// então a mensagem de sucesso é sempre genérica. Só uma falha REAL (rede,
+// servidor fora, tempo esgotado) mostra erro — nunca falhar em silêncio.
+
+// Sem limite de tempo, uma conexão presa deixa o botão em "Enviando..."
+// para sempre (desabilitado, cliques mortos, nenhum novo pedido). O limite
+// destrava a UI e mostra erro; o pedido pendente, se um dia responder, é
+// ignorado com segurança pelo Promise.race já resolvido.
+const TEMPO_LIMITE_MS = 20000
+
+const comTempoLimite = (promessa: Promise<boolean>): Promise<boolean> => {
+  let id: number | undefined
+  const limite = new Promise<never>((_, reject) => {
+    id = window.setTimeout(() => reject(new Error('tempo_limite')), TEMPO_LIMITE_MS)
+  })
+  return Promise.race([promessa, limite]).finally(() => {
+    if (id !== undefined) window.clearTimeout(id)
+  })
+}
+
 const RecuperarSenha = () => {
   const [email, setEmail] = useState('')
   const [enviado, setEnviado] = useState(false)
@@ -13,15 +32,25 @@ const RecuperarSenha = () => {
 
   const enviar = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    setLoading(true)
+    if (loading) return
+    // Autofill e teclado móvel costumam trazer espaços: normaliza antes de enviar.
+    const emailNormalizado = email.trim()
+    if (!emailNormalizado) {
+      setErro('Informe o e-mail da sua conta para continuar.')
+      return
+    }
     setErro('')
+    setLoading(true)
     try {
-      await pb.collection('users').requestPasswordReset(email)
+      await comTempoLimite(pb.collection('users').requestPasswordReset(emailNormalizado))
       setEnviado(true)
     } catch {
-      // Genérico de propósito: 400 do PocketBase (e-mail inválido/formato)
-      // e 404 (conta inexistente) caem aqui com a MESMA mensagem.
-      setEnviado(true)
+      // Genérico de propósito: não revela nada sobre contas. Aqui só chegam
+      // falhas reais — 400 de e-mail mal formatado, rede/servidor, tempo
+      // esgotado — e TODAS merecem mensagem visível (antes viravam "sucesso").
+      setErro(
+        'Não foi possível enviar o link agora. Verifique sua conexão e tente novamente em instantes.',
+      )
     } finally {
       setLoading(false)
     }
