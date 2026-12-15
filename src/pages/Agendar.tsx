@@ -40,8 +40,13 @@ const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', '
 
 // A grade é do clube em Salvador: "hoje" e o dia de cada slot são resolvidos no fuso
 // America/Bahia (não no fuso local do visitante, que pode estar em outro continente).
-// Nenhum slot de data passada é ofertado — a grade começa sempre no dia corrente.
+// Nenhum horário já passado é ofertado — o corte é por INSTANTE (slot_datetime > agora),
+// então os horários de hoje que ainda não passaram continuam na grade. A coleção tem
+// ~1.600 slots (30/11 a 29/01), muito além de uma página de 200: a leitura pagina até
+// o fim — sem isso a página 1 só traz os dias antigos e a grade aparecia vazia.
 const FUSO_CLUBE = 'America/Bahia'
+const PER_PAGE_SLOTS = 200
+const MAX_PAGINAS_SLOTS = 20
 
 const dataIsoNoFuso = (date: Date) =>
   new Intl.DateTimeFormat('en-CA', {
@@ -54,6 +59,9 @@ const dataIsoNoFuso = (date: Date) =>
 const hojeNoClube = () => dataIsoNoFuso(new Date())
 
 const diaNoClube = (slotDatetime: string) => dataIsoNoFuso(new Date(slotDatetime.replace(' ', 'T')))
+
+// slot_datetime vem como "YYYY-MM-DD HH:MM:SS.SSSZ" (UTC); "T" o torna ISO parseável.
+const instanteDoSlot = (slotDatetime: string) => new Date(slotDatetime.replace(' ', 'T')).getTime()
 
 const formatDay = (iso: string) => {
   const date = new Date(iso.replace(' ', 'T'))
@@ -199,12 +207,27 @@ const Agendar = () => {
     setLoadingSlots(true)
     setLoadError('')
     try {
-      const response = await fetch(
-        `${BACKEND_URL}/api/collections/agenda_slots/records?filter=(status='ABERTO')&sort=slot_datetime&perPage=200`,
-      )
-      if (!response.ok) throw new Error(`Falha ao carregar grade (${response.status})`)
-      const data = await response.json()
-      setSlots(data.items || [])
+      // Corte temporal no SERVIDOR: slot_datetime > @now descarta o que já passou
+      // (independente de paginação) e mantém os horários de hoje que ainda valem.
+      // A coleção tem mais registros do que uma página: itera até totalPages.
+      const coletados: Slot[] = []
+      let page = 1
+      for (;;) {
+        if (page > MAX_PAGINAS_SLOTS) break
+        const response = await fetch(
+          `${BACKEND_URL}/api/collections/agenda_slots/records?filter=(status='ABERTO' && slot_datetime > @now)&sort=slot_datetime&page=${page}&perPage=${PER_PAGE_SLOTS}`,
+        )
+        if (!response.ok) throw new Error(`Falha ao carregar grade (${response.status})`)
+        const data = await response.json()
+        coletados.push(...((data.items || []) as Slot[]))
+        const totalPages = Number(data.totalItems) > 0 ? Number(data.totalPages) : 1
+        if (page >= totalPages) break
+        page += 1
+      }
+      // Defesa em profundidade (nunca ofertar horário passado): refiltra no cliente
+      // pelo instante real, cobrindo a janela entre a resposta e a renderização.
+      const agora = Date.now()
+      setSlots(coletados.filter((slot) => instanteDoSlot(slot.slot_datetime) > agora))
     } catch (err) {
       console.error(err)
       setLoadError('Não foi possível carregar os horários agora.')
@@ -244,14 +267,15 @@ const Agendar = () => {
     loadOccupancy()
   }, [])
 
-  // REF-03 — "hoje" no fuso do clube, recalculado a cada montagem da grade. A grade nunca
-  // oferta data passada: slots cujo dia (resolvido no fuso America/Bahia) é anterior ao
-  // dia corrente são descartados — a grade começa sempre no dia corrente.
+  // REF-03 — "hoje" no fuso do clube, recalculado a cada montagem da grade. O corte de
+  // horários passados já aconteceu na leitura (slot_datetime > agora) e aqui é reforçado:
+  // a grade agrupa pelo dia de cada slot resolvido no fuso America/Bahia, começando no
+  // dia corrente — nunca uma data fixa nem o relógio do visitante.
   const hoje = hojeNoClube()
   const slotsFuturos = slots.filter((slot) => diaNoClube(slot.slot_datetime) >= hoje)
 
   const byDay = slotsFuturos.reduce<Record<string, Slot[]>>((acc, slot) => {
-    const day = slot.slot_datetime.slice(0, 10)
+    const day = diaNoClube(slot.slot_datetime)
     acc[day] = acc[day] || []
     acc[day].push(slot)
     return acc
