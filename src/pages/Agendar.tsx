@@ -81,21 +81,7 @@ const formatTime = (iso: string) => iso.slice(11, 16)
 // URL e sem armazenamento local). Acesso direto a /agendar sem triagem mantém o
 // comportamento anterior (formulário vazio e novo identificador). Falha de leitura
 // mantém o formulário vazio, sem indicar sucesso falso.
-type TriageContext = {
-  lead_submission_id: string
-  nome: string
-  telefone: string
-  email: string
-  proximidade: string
-  ocupacao: string
-  profissao?: string
-  prioridade?: {
-    nota: number
-    faixa: 'alta' | 'media' | 'baixa' | 'sem_pontuacao'
-    matriz: string
-    motivo: string
-  }
-}
+// TriageContext e os utilitários da Fila→Agendar vivem em @/lib/filaAgendamento.
 
 async function createRecord(collection: string, data: Record<string, unknown>) {
   if (!BACKEND_URL) throw new Error('Backend do Skip não configurado')

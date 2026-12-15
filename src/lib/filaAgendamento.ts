@@ -49,7 +49,7 @@ export const concluirCasoFila = async (
   handoff: LeadHandoffNavigationState,
   actorId: string,
 ): Promise<void> => {
-  const { pb } = await import('@/lib/pocketbase/client')
+  const pb = (await import('@/lib/pocketbase/client')).default
   const now = new Date().toISOString()
   await pb.collection('lead_handoffs').update(handoff.id, {
     status: 'AGENDADO',
